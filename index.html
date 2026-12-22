@@ -1,0 +1,424 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="theme-color" content="#0f172a" />
+<title>Bible Games</title>
+<link rel="manifest" href="manifest.json" />
+<link rel="icon" href="icon.png" />
+<link rel="apple-touch-icon" href="icon.png" />
+<style>
+  :root {
+    --bg:#0f172a; --card:#1e293b; --text:#e2e8f0;
+    --accent:#38bdf8; --good:#22c55e; --bad:#ef4444; --muted:#94a3b8;
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
+  body{
+    margin:0; font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;
+    background:linear-gradient(160deg,#0f172a,#1e1b4b);
+    color:var(--text); min-height:100vh; display:flex;
+    justify-content:center; padding:20px;
+  }
+  .app{width:100%; max-width:640px;}
+  h1{text-align:center; font-size:1.7rem; margin:0 0 4px;}
+  .subtitle{text-align:center; color:var(--muted); margin-bottom:22px;}
+  .card{
+    background:var(--card); border-radius:16px; padding:22px;
+    box-shadow:0 10px 30px rgba(0,0,0,.35); margin-bottom:16px;
+  }
+  button{
+    cursor:pointer; border:none; border-radius:10px;
+    padding:12px 16px; font-size:1rem; font-weight:600;
+    background:var(--accent); color:#0f172a; transition:.15s;
+  }
+  button:hover{filter:brightness(1.1);}
+  button:disabled{opacity:.6; cursor:not-allowed;}
+  .level-grid{display:grid; gap:12px;}
+  .level-btn{width:100%; text-align:left; display:flex;
+    justify-content:space-between; align-items:center;}
+  .level-btn .desc{font-weight:400; font-size:.85rem; opacity:.75;}
+  .hud{display:flex; justify-content:space-between;
+    margin-bottom:16px; color:var(--muted); font-size:.95rem;}
+  .question{font-size:1.2rem; font-weight:600; margin-bottom:16px; line-height:1.4;}
+  .options{display:grid; gap:10px;}
+  .option{background:#334155; color:var(--text); text-align:left; font-weight:500;}
+  .option:hover:not(:disabled){background:#475569; filter:none;}
+  .option.correct{background:var(--good); color:#052e16;}
+  .option.wrong{background:var(--bad); color:#450a0a;}
+  .feedback{margin-top:14px; font-weight:600; min-height:1.4em;}
+  .feedback.good{color:var(--good);}
+  .feedback.bad{color:var(--bad);}
+  .actions{display:flex; gap:10px; margin-top:16px; flex-wrap:wrap;}
+  .secondary{background:#475569; color:var(--text);}
+  .leaderboard table{width:100%; border-collapse:collapse; font-size:.95rem;}
+  .leaderboard th,.leaderboard td{padding:8px 6px; text-align:left;
+    border-bottom:1px solid #334155;}
+  .leaderboard th{color:var(--muted); font-weight:600;}
+  .empty{color:var(--muted); text-align:center; padding:12px 0;}
+  .tabs{display:flex; gap:8px; margin-bottom:12px;}
+  .tab{flex:1; background:#334155; color:var(--text);}
+  .tab.active{background:var(--accent); color:#0f172a;}
+  .hidden{display:none;}
+  input[type="text"]{
+    width:100%; padding:12px; border-radius:10px; border:1px solid #334155;
+    background:#0f172a; color:var(--text); font-size:1rem; margin-bottom:12px;
+  }
+  @media(max-width:480px){.card{padding:18px;} h1{font-size:1.4rem;}}
+</style>
+</head>
+<body>
+<div class="app">
+  <h1>📖 Bible Games</h1>
+  <p class="subtitle">Test your knowledge. Climb the leaderboard.</p>
+
+  <!-- MENU -->
+  <section id="menu" class="card">
+    <h2 style="margin-top:0">Choose a difficulty</h2>
+    <div class="level-grid">
+      <button class="level-btn" data-level="easy">
+        <div>Easy <span class="desc">10 questions · 20s each</span></div><span>➜</span>
+      </button>
+      <button class="level-btn" data-level="medium">
+        <div>Medium <span class="desc">10 questions · 15s each</span></div><span>➜</span>
+      </button>
+      <button class="level-btn" data-level="hard">
+        <div>Hard <span class="desc">10 questions · 10s each</span></div><span>➜</span>
+      </button>
+    </div>
+  </section>
+
+  <!-- GAME -->
+  <section id="game" class="card hidden">
+    <div class="hud">
+      <span id="progress">Question 1 / 10</span>
+      <span id="scoreHud">Score: 0</span>
+      <span id="timer">⏱ 20s</span>
+    </div>
+    <div class="question" id="questionText"></div>
+    <div class="options" id="options"></div>
+    <div class="feedback" id="feedback"></div>
+    <div class="actions">
+      <button id="nextBtn" class="hidden">Next ➜</button>
+      <button id="quitBtn" class="secondary">Quit</button>
+    </div>
+  </section>
+
+  <!-- RESULTS -->
+  <section id="results" class="card hidden">
+    <h2 style="margin-top:0">Game Over</h2>
+    <p id="finalScore" style="font-size:1.3rem; font-weight:700"></p>
+    <p id="finalDetail" style="color:var(--muted)"></p>
+    <input type="text" id="playerName" placeholder="Enter your name" maxlength="20" />
+    <div class="actions">
+      <button id="saveBtn">Save Score</button>
+      <button id="replayBtn" class="secondary">Play Again</button>
+      <button id="menuBtn" class="secondary">Menu</button>
+    </div>
+  </section>
+
+  <!-- LEADERBOARD -->
+  <section id="leaderboard" class="card">
+    <h2 style="margin-top:0">🏆 Leaderboard</h2>
+    <div class="tabs">
+      <button class="tab active" data-lb="easy">Easy</button>
+      <button class="tab" data-lb="medium">Medium</button>
+      <button class="tab" data-lb="hard">Hard</button>
+    </div>
+    <div class="leaderboard" id="lbTable"></div>
+  </section>
+</div>
+
+<script>
+/* ---------- QUESTION BANKS ---------- */
+const QUESTIONS = {
+  easy: [
+    {q:"Who built the ark?", a:["Moses","Noah","Abraham","David"], c:1},
+    {q:"How many days did God take to create the world before resting?", a:["3","6","7","40"], c:1},
+    {q:"Who was thrown into the lion's den?", a:["Daniel","Jonah","Elijah","Paul"], c:0},
+    {q:"What is the first book of the Bible?", a:["Exodus","Genesis","Matthew","Psalms"], c:1},
+    {q:"Who led the Israelites out of Egypt?", a:["Joshua","Moses","Aaron","Samuel"], c:1},
+    {q:"How many disciples did Jesus choose?", a:["7","10","12","40"], c:2},
+    {q:"Where was Jesus born?", a:["Nazareth","Jerusalem","Bethlehem","Jericho"], c:2},
+    {q:"Who betrayed Jesus?", a:["Peter","Judas","Thomas","John"], c:1},
+    {q:"What did David use to defeat Goliath?", a:["A sword","A sling and stone","A spear","A bow"], c:1},
+    {q:"What is the last book of the Bible?", a:["Revelation","Jude","Acts","Romans"], c:0},
+    {q:"Who was the first man?", a:["Cain","Adam","Enoch","Seth"], c:1},
+    {q:"Which sea did Moses part?", a:["Dead Sea","Red Sea","Galilee","Mediterranean"], c:1},
+    {q:"Who was Jesus' mother?", a:["Martha","Mary","Elizabeth","Ruth"], c:1},
+    {q:"How many books are in the Protestant Bible?", a:["66","72","39","27"], c:0},
+    {q:"Who was swallowed by a great fish?", a:["Jonah","Paul","Peter","Elijah"], c:0}
+  ],
+  medium: [
+    {q:"Who was the father of John the Baptist?", a:["Zechariah","Joseph","Simeon","Eli"], c:0},
+    {q:"Which prophet was taken up to heaven in a whirlwind?", a:["Elisha","Elijah","Isaiah","Ezekiel"], c:1},
+    {q:"How many years did the Israelites wander in the wilderness?", a:["7","40","70","120"], c:1},
+    {q:"Who wrote most of the New Testament letters?", a:["Peter","John","Paul","James"], c:2},
+    {q:"What was the name of Abraham's wife?", a:["Sarah","Rebekah","Rachel","Leah"], c:0},
+    {q:"Which king wrote many of the Psalms?", a:["Solomon","David","Saul","Hezekiah"], c:1},
+    {q:"Who was the first Christian martyr?", a:["Stephen","James","Peter","Paul"], c:0},
+    {q:"What did Jesus turn water into at Cana?", a:["Oil","Wine","Milk","Blood"], c:1},
+    {q:"Who was the judge known for great strength?", a:["Gideon","Samson","Ehud","Deborah"], c:1},
+    {q:"Which apostle was called 'the doubter'?", a:["Thomas","Philip","Andrew","Matthew"], c:0},
+    {q:"How many plagues struck Egypt?", a:["7","10","12","40"], c:1},
+    {q:"Which Roman governor sentenced Jesus?", a:["Herod","Pilate","Caesar","Felix"], c:1},
+    {q:"Where did Jesus pray before his arrest?", a:["Eden","Gethsemane","Golgotha","Bethany"], c:1},
+    {q:"Who was Ruth's mother-in-law?", a:["Naomi","Orpah","Esther","Hannah"], c:0},
+    {q:"Which book records the early church?", a:["Romans","Acts","Hebrews","Luke"], c:1}
+  ],
+  hard: [
+    {q:"Which book of the Bible does not mention the name of God?", a:["Ruth","Esther","Job","Ecclesiastes"], c:1},
+    {q:"Which high priest questioned Jesus at his trial?", a:["Annas","Caiaphas","Gamaliel","Zechariah"], c:1},
+    {q:"How old was Methuselah when he died?", a:["777","969","930","912"], c:1},
+    {q:"Which minor prophet married Gomer?", a:["Amos","Hosea","Micah","Joel"], c:1},
+    {q:"Who was the servant girl who denied knowing Peter?", a:["Rhoda","Mary","Lydia","Priscilla"], c:0},
+    {q:"Who was the first king of Israel?", a:["David","Saul","Solomon","Samuel"], c:1},
+    {q:"Which epistle was written to a slave owner?", a:["Titus","Philemon","Jude","James"], c:1},
+    {q:"How many chapters are in the book of Psalms?", a:["100","150","120","176"], c:1},
+    {q:"Who interpreted Pharaoh's dreams in Egypt?", a:["Moses","Joseph","Daniel","Aaron"], c:1},
+    {q:"Which city was Paul from?", a:["Tarsus","Antioch","Corinth","Ephesus"], c:0},
+    {q:"What was the field bought with Judas' betrayal money?", a:["Potter's Field","Golgotha","Kidron","Sharon"], c:0},
+    {q:"Who was the wife of Aquila?", a:["Priscilla","Phoebe","Lydia","Dorcas"], c:0},
+    {q:"Which book describes the valley of dry bones?", a:["Isaiah","Jeremiah","Ezekiel","Daniel"], c:2},
+    {q:"How many years did Solomon reign in Jerusalem?", a:["20","30","40","50"], c:2},
+    {q:"Who was the father of Methuselah?", a:["Enoch","Lamech","Jared","Seth"], c:0}
+  ]
+};
+
+const CONFIG = {
+  easy:   {questions:10, time:20, points:10},
+  medium: {questions:10, time:15, points:20},
+  hard:   {questions:10, time:10, points:30}
+};
+
+/* ---------- STATE ---------- */
+let state = {
+  level:'easy', pool:[], index:0, score:0, correct:0,
+  timer:null, timeLeft:0, answered:false, streak:0
+};
+
+const $ = id => document.getElementById(id);
+const show = (...ids) => {
+  ['menu','game','results'].forEach(s =>
+    $(s).classList.toggle('hidden', !ids.includes(s)));
+};
+
+/* ---------- MENU ---------- */
+document.querySelectorAll('.level-btn').forEach(btn =>
+  btn.addEventListener('click', () => startGame(btn.dataset.level)));
+
+function shuffle(arr){
+  const a=[...arr];
+  for(let i=a.length-1;i>0;i--){
+    const j=Math.floor(Math.random()*(i+1));
+    [a[i],a[j]]=[a[j],a[i]];
+  }
+  return a;
+}
+
+function startGame(level){
+  const cfg = CONFIG[level];
+  state = {
+    level,
+    pool: shuffle(QUESTIONS[level]).slice(0, cfg.questions),
+    index:0, score:0, correct:0,
+    timer:null, timeLeft:cfg.time, answered:false, streak:0
+  };
+  show('game');
+  renderQuestion();
+}
+
+/* ---------- GAME LOOP ---------- */
+function renderQuestion(){
+  clearInterval(state.timer);
+  state.answered = false;
+  const q = state.pool[state.index];
+  const cfg = CONFIG[state.level];
+
+  $('progress').textContent = `Question ${state.index+1} / ${state.pool.length}`;
+  $('scoreHud').textContent = `Score: ${state.score}`;
+  $('questionText').textContent = q.q;
+  $('feedback').textContent = '';
+  $('feedback').className = 'feedback';
+  $('nextBtn').classList.add('hidden');
+
+  const opts = $('options');
+  opts.innerHTML = '';
+  const order = shuffle(q.a.map((text,i)=>({text,i})));
+  order.forEach(({text,i})=>{
+    const b = document.createElement('button');
+    b.className = 'option';
+    b.textContent = text;
+    b.addEventListener('click', ()=>answer(i, b, order, q));
+    opts.appendChild(b);
+  });
+
+  state.timeLeft = cfg.time;
+  $('timer').textContent = `⏱ ${state.timeLeft}s`;
+  state.timer = setInterval(()=>{
+    state.timeLeft--;
+    $('timer').textContent = `⏱ ${state.timeLeft}s`;
+    if(state.timeLeft <= 0){
+      clearInterval(state.timer);
+      if(!state.answered) timeout(q, order);
+    }
+  }, 1000);
+}
+
+function answer(chosenIndex, btn, order, q){
+  if(state.answered) return;
+  state.answered = true;
+  clearInterval(state.timer);
+  const cfg = CONFIG[state.level];
+  const correct = chosenIndex === q.c;
+
+  document.querySelectorAll('.option').forEach(b=>b.disabled = true);
+  order.forEach(({i})=>{
+    const buttons = [...document.querySelectorAll('.option')];
+    const target = buttons[order.findIndex(o=>o.i===i)];
+    if(i === q.c) target.classList.add('correct');
+  });
+
+  if(correct){
+    state.correct++;
+    state.streak++;
+    const timeBonus = state.timeLeft;
+    const streakBonus = state.streak >= 3 ? 5 : 0;
+    const gained = cfg.points + timeBonus + streakBonus;
+    state.score += gained;
+    $('feedback').textContent = `✅ Correct! +${gained} (${state.streak} streak)`;
+    $('feedback').className = 'feedback good';
+  } else {
+    state.streak = 0;
+    btn.classList.add('wrong');
+    $('feedback').textContent = `❌ Wrong. Answer: ${q.a[q.c]}`;
+    $('feedback').className = 'feedback bad';
+  }
+  $('scoreHud').textContent = `Score: ${state.score}`;
+  $('nextBtn').classList.remove('hidden');
+}
+
+function timeout(q, order){
+  state.answered = true;
+  state.streak = 0;
+  document.querySelectorAll('.option').forEach(b=>b.disabled = true);
+  order.forEach(({i})=>{
+    if(i === q.c){
+      const buttons = [...document.querySelectorAll('.option')];
+      const target = buttons[order.findIndex(o=>o.i===i)];
+      target.classList.add('correct');
+    }
+  });
+  $('feedback').textContent = `⏰ Time's up! Answer: ${q.a[q.c]}`;
+  $('feedback').className = 'feedback bad';
+  $('nextBtn').classList.remove('hidden');
+}
+
+$('nextBtn').addEventListener('click', ()=>{
+  state.index++;
+  if(state.index >= state.pool.length) endGame();
+  else renderQuestion();
+});
+
+$('quitBtn').addEventListener('click', ()=>{
+  clearInterval(state.timer);
+  show('menu');
+});
+
+/* ---------- RESULTS ---------- */
+function endGame(){
+  clearInterval(state.timer);
+  $('finalScore').textContent = `Final Score: ${state.score}`;
+  $('finalDetail').textContent =
+    `${state.correct} / ${state.pool.length} correct on ${state.level} mode`;
+  $('playerName').value = '';
+  show('results');
+}
+
+$('saveBtn').addEventListener('click', ()=>{
+  const name = $('playerName').value.trim() || 'Anonymous';
+  saveScore(state.level, name, state.score);
+  $('saveBtn').disabled = true;
+  $('saveBtn').textContent = 'Saved ✓';
+  renderLeaderboard(currentLB);
+});
+
+$('replayBtn').addEventListener('click', ()=>{
+  $('saveBtn').disabled = false;
+  $('saveBtn').textContent = 'Save Score';
+  startGame(state.level);
+});
+
+$('menuBtn').addEventListener('click', ()=>{
+  $('saveBtn').disabled = false;
+  $('saveBtn').textContent = 'Save Score';
+  show('menu');
+});
+
+/* ---------- LEADERBOARD ---------- */
+const LB_KEY = 'bibleGamesLeaderboard';
+let currentLB = 'easy';
+
+function getLB(){
+  try { return JSON.parse(localStorage.getItem(LB_KEY)) || {easy:[],medium:[],hard:[]}; }
+  catch { return {easy:[],medium:[],hard:[]}; }
+}
+
+function saveScore(level, name, score){
+  const lb = getLB();
+  lb[level].push({name, score, date: Date.now()});
+  lb[level].sort((a,b)=>b.score - a.score);
+  lb[level] = lb[level].slice(0, 10);
+  localStorage.setItem(LB_KEY, JSON.stringify(lb));
+}
+
+function renderLeaderboard(level){
+  const lb = getLB();
+  const rows = lb[level] || [];
+  const table = $('lbTable');
+  if(rows.length === 0){
+    table.innerHTML = '<p class="empty">No scores yet. Be the first!</p>';
+    return;
+  }
+  table.innerHTML = `
+    <table>
+      <thead><tr><th>#</th><th>Name</th><th>Score</th></tr></thead>
+      <tbody>
+        ${rows.map((r,i)=>`
+          <tr>
+            <td>${i+1}</td>
+            <td>${escapeHtml(r.name)}</td>
+            <td>${r.score}</td>
+          </tr>`).join('')}
+      </tbody>
+    </table>`;
+}
+
+function escapeHtml(s){
+  return s.replace(/[&<>"']/g, c=>({
+    '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'
+  }[c]));
+}
+
+document.querySelectorAll('.tab').forEach(tab=>{
+  tab.addEventListener('click', ()=>{
+    document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));
+    tab.classList.add('active');
+    currentLB = tab.dataset.lb;
+    renderLeaderboard(currentLB);
+  });
+});
+
+/* ---------- INIT ---------- */
+renderLeaderboard('easy');
+
+/* ---------- SERVICE WORKER ---------- */
+if('serviceWorker' in navigator){
+  window.addEventListener('load', ()=>{
+    navigator.serviceWorker.register('service-worker.js')
+      .catch(err => console.log('SW registration failed:', err));
+  });
+}
+</script>
+</body>
+</html>
